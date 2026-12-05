@@ -26,6 +26,8 @@ jobs:
           echo "SDK=$SDK"
           xcrun --sdk iphoneos clang -c Sources/Entry.m \
             -target arm64-apple-ios15.0 -isysroot "$SDK" -fobjc-arc -o entry.o
+          xcrun --sdk iphoneos clang -c Sources/SafeRun.m \
+            -target arm64-apple-ios15.0 -isysroot "$SDK" -fobjc-arc -o saferun.o
           xcrun --sdk iphoneos swiftc -emit-library \
             -target arm64-apple-ios15.0 -sdk "$SDK" \
             -module-name WeChatAI \
@@ -34,15 +36,14 @@ jobs:
             Sources/SearchService.swift \
             Sources/Store.swift \
             Sources/ChatViewModel.swift \
-            Sources/ChatView.swift \
-            Sources/SettingsView.swift \
-            Sources/ImagePicker.swift \
+            Sources/Log.swift \
+            Sources/Panel.swift \
             Sources/Entry.swift \
-            entry.o \
+            entry.o saferun.o \
             -o WeChatAI.dylib \
             -Xlinker -install_name -Xlinker "@rpath/WeChatAI.dylib" \
             -Xlinker -rpath -Xlinker /usr/lib/swift \
-            -framework UIKit -framework SwiftUI -framework PhotosUI
+            -framework UIKit -framework Foundation
           codesign --force --sign - WeChatAI.dylib || true
           lipo -info WeChatAI.dylib || true
           ls -lh WeChatAI.dylib

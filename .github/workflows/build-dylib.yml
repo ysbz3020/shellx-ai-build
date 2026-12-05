@@ -16,42 +16,44 @@ jobs:
         run: |
           sw_vers
           xcodebuild -version
-
-      - name: Install XcodeGen
-        run: brew install xcodegen
-
-      - name: Generate project
-        working-directory: shellx-wechat
-        run: xcodegen generate
+          xcrun --sdk iphoneos --show-sdk-version
 
       - name: Build dylib
         working-directory: shellx-wechat
         run: |
-          set -o pipefail
-          xcodebuild \
-            -project WeChatAI.xcodeproj \
-            -scheme WeChatAI \
-            -configuration Release \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            build 2>&1 | tail -n 150
+          set -euo pipefail
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          echo "SDK=$SDK"
+          xcrun --sdk iphoneos clang -c Sources/Entry.m \
+            -target arm64-apple-ios15.0 -isysroot "$SDK" -fobjc-arc -o entry.o
+          xcrun --sdk iphoneos swiftc -emit-library \
+            -target arm64-apple-ios15.0 -sdk "$SDK" \
+            -module-name WeChatAI \
+            Sources/Models.swift \
+            Sources/AIClient.swift \
+            Sources/SearchService.swift \
+            Sources/Store.swift \
+            Sources/ChatViewModel.swift \
+            Sources/ChatView.swift \
+            Sources/SettingsView.swift \
+            Sources/ImagePicker.swift \
+            Sources/Entry.swift \
+            entry.o \
+            -o WeChatAI.dylib \
+            -Xlinker -install_name -Xlinker "@rpath/WeChatAI.dylib" \
+            -Xlinker -rpath -Xlinker /usr/lib/swift \
+            -framework UIKit -framework SwiftUI -framework PhotosUI
+          codesign --force --sign - WeChatAI.dylib || true
+          lipo -info WeChatAI.dylib || true
+          ls -lh WeChatAI.dylib
 
       - name: Package
         run: |
           set -e
-          SRC=$(find shellx-wechat/build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.dylib" | head -n 1)
-          test -n "$SRC" || { echo "NO DYLIB FOUND"; ls -R shellx-wechat/build/Build/Products || true; exit 1; }
-          echo "found: $SRC"
           mkdir -p dist
-          cp "$SRC" dist/ShellXWeChatAI.dylib
-          codesign --force --sign - dist/ShellXWeChatAI.dylib
+          cp shellx-wechat/WeChatAI.dylib dist/ShellXWeChatAI.dylib
           codesign -dv dist/ShellXWeChatAI.dylib 2>&1 || true
-          lipo -info dist/ShellXWeChatAI.dylib || true
-          ls -lh dist
-          cd dist && zip -qry ShellXWeChatAI.zip ShellXWeChatAI.dylib
+          cd dist && zip -qry ShellXWeChatAI.zip ShellXWeChatAI.dylib && ls -lh
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

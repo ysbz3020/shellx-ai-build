@@ -65,9 +65,9 @@ extension Provider {
 
         Provider(id: "ark", name: "豆包",
                  baseURL: "https://ark.cn-beijing.volces.com/api/v3",
-                 defaultModels: ["ep-"],
+                 defaultModels: [],
                  keyURL: "https://console.volcengine.com/ark/region:cn-beijing/apiKey",
-                 hint: "方舟可用 ep- 接入点作为模型 ID"),
+                 hint: "方舟要先去控制台「开通管理」开通模型；模型名填已开通的对话/视觉模型 ID，或推理接入点 ID（ep-…）"),
 
         Provider(id: "gemini", name: "Gemini",
                  baseURL: "https://generativelanguage.googleapis.com/v1beta",

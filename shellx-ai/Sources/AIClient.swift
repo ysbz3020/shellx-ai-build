@@ -33,13 +33,20 @@ enum AIError: LocalizedError {
         case .http(let code, let body):
             let detail = AIError.extractMessage(body)
             let suffix = detail.isEmpty ? "" : " \(detail)"
+            let lower = body.lowercased()
+            if lower.contains("has not activated")
+                || lower.contains("activate the model")
+                || lower.contains("modelnotopen")
+                || lower.contains("not activated") {
+                return "这个模型还没在你的账号里开通。请到方舟控制台「开通管理」开通它，或改填已开通的模型 / 接入点 ID（ep-…）。\n\n\(detail)"
+            }
             switch code {
             case 401, 403:
                 return "密钥无效或无权限（HTTP \(code)）。\(suffix)"
             case 402:
                 return "余额或额度不足，请到对应平台检查账单。\(suffix)"
             case 404:
-                return "模型不存在或接口地址不对（HTTP 404）。\(suffix)"
+                return "模型名不对、没开通，或接口地址不对（HTTP 404）。豆包/方舟要先在控制台开通模型，或填接入点 ID（ep-…）。\(suffix)"
             case 429:
                 return "当前访问量过大或被限流，请稍后再试。\(suffix)"
             case 400:
@@ -309,7 +316,8 @@ final class AIClient {
             }
             return list.compactMap { item -> String? in
                 guard let name = item["name"] as? String else { return nil }
-                return name.hasPrefix("models/") ? String(name.dropFirst(7)) : name
+                let clean = name.hasPrefix("models/") ? String(name.dropFirst(7)) : name
+                return AIClient.isChatModel(clean) ? clean : nil
             }
         }
 
@@ -329,6 +337,16 @@ final class AIClient {
             throw AIError.badBody
         }
         return list.compactMap { $0["id"] as? String }
+            .filter { AIClient.isChatModel($0) }
+    }
+
+    /// 过滤掉语音 / 向量 / 重排 / 绘图等非对话模型，避免在列表里误选
+    static func isChatModel(_ id: String) -> Bool {
+        let lower = id.lowercased()
+        let blocked = ["audio", "tts", "asr", "speech", "embed", "rerank",
+                       "seedream", "seededit", "whisper", "aqa"]
+        for word in blocked where lower.contains(word) { return false }
+        return true
     }
 
     // MARK: 工具

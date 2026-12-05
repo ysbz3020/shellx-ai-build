@@ -1,0 +1,62 @@
+name: build-tipa
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          sw_vers
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: shellx-ai/App
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        working-directory: shellx-ai/App
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project ShellXAI.xcodeproj \
+            -scheme ShellXAI \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tail -n 80
+
+      - name: Package .tipa
+        run: |
+          set -e
+          APP="shellx-ai/App/build/Build/Products/Release-iphoneos/ShellXAI.app"
+          test -d "$APP" || { echo "找不到产物目录：$APP"; ls -R shellx-ai/App/build/Build/Products || true; exit 1; }
+          rm -rf Payload ShellXAI.tipa
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry ShellXAI.tipa Payload
+          ls -lh ShellXAI.tipa
+          unzip -l ShellXAI.tipa | head -n 20
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShellXAI-tipa
+          path: ShellXAI.tipa
+          if-no-files-found: error
+          retention-days: 30

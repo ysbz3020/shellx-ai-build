@@ -99,7 +99,9 @@ struct SettingsView: View {
     private var modelSection: some View {
         Section(
             header: Text("模型"),
-            footer: Text("默认模型来自 SHELLX 11.3，可能已过期。点「抓取模型」会按当前密钥请求该厂商的 /models 接口。")
+            footer: Text(store.provider.id == "ark"
+                         ? "方舟的模型必须先在「开通管理」开通，未开通的会报 404。也可以直接填接入点 ID（ep-…）。"
+                         : "默认模型来自 SHELLX 11.3，可能已过期。点「抓取模型」会按当前密钥请求该厂商的 /models 接口。")
         ) {
             if fetchedModels.isEmpty {
                 TextField("模型 ID", text: modelBinding)
@@ -133,6 +135,13 @@ struct SettingsView: View {
                         .font(.caption)
                         .foregroundColor(.secondary)
                         .multilineTextAlignment(.trailing)
+                }
+            }
+
+            if store.provider.id == "ark",
+               let url = URL(string: "https://console.volcengine.com/ark/region:ark+cn-beijing/openManagement?LLM=%7B%7D") {
+                Link(destination: url) {
+                    Label("去「开通管理」开通模型", systemImage: "checkmark.seal")
                 }
             }
         }

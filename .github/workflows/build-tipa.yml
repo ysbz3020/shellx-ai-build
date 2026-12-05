@@ -39,15 +39,16 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             build 2>&1 | tail -n 120
 
-      - name: Package .tipa
+      - name: Package .tipa (ad-hoc signed)
         run: |
           set -e
           APP="shellx-ai/App/build/Build/Products/Release-iphoneos/ShellXAI.app"
-          ls -R shellx-ai/App/build/Build/Products | head -n 40
-          test -d "$APP" || { echo "APP NOT FOUND: $APP"; exit 1; }
+          test -d "$APP" || { echo "APP NOT FOUND"; exit 1; }
           rm -rf Payload ShellXAI.tipa
           mkdir -p Payload
           cp -R "$APP" Payload/
+          codesign --force --sign - Payload/ShellXAI.app
+          codesign -dv Payload/ShellXAI.app 2>&1 || true
           zip -qry ShellXAI.tipa Payload
           ls -lh ShellXAI.tipa
 
